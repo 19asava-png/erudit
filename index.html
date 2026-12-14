@@ -76,6 +76,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .log li{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff18;padding:4px 0}
 .letters{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
 .letters button{aspect-ratio:1;border-radius:8px;background:var(--wood);color:var(--woodink);font-weight:800;font-size:22px}
+.net{background:#8a3324;border-radius:8px;padding:4px 10px;font-size:14px;text-align:center}
+.link{font-size:14px!important}
+.note{color:var(--mute);font-size:14px;margin:4px 0}
 @media(prefers-reduced-motion:reduce){.t.pend{animation:none}.rt{transition:none}}
 </style>
 <div id="app">
@@ -86,6 +89,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
     <button class="menu" id="menuBtn" aria-label="Меню">☰</button>
   </header>
   <div class="status" id="status"></div>
+  <div class="net" id="net" hidden>Нет связи с сервером, пробую ещё…</div>
   <div class="boardwrap" id="wrap"><div class="board" id="board"></div></div>
   <div class="rackarea">
     <div class="rack" id="rack"></div>
@@ -96,6 +100,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 <div class="sheet" id="menu" hidden><div class="panel">
   <h2>Меню</h2>
   <div class="row"><button class="sec" id="undo">Отменить последний ход</button><button class="sec" id="closeMenu">Вернуться к игре</button></div>
+  <h3>Игра на двух телефонах</h3>
+  <div id="onBox"></div>
   <h3>Новая игра</h3>
   <div class="row"><input id="n0" maxlength="14" placeholder="Первый игрок"><input id="n1" maxlength="14" placeholder="Второй игрок"></div>
   <div class="row"><button class="big" id="newGame">Начать новую игру</button></div>
@@ -111,6 +117,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
   </ul>
   <h3>Ходы</h3>
   <ul class="log" id="log"></ul>
+</div></div>
+<div class="sheet" id="join" hidden><div class="panel">
+  <h2 id="joinT">Сетевая партия</h2>
+  <p id="joinP"></p>
+  <div class="row" id="joinRow"></div>
 </div></div>
 <div class="sheet" id="picker" hidden><div class="panel">
   <h2>Какой буквой будет звёздочка?</h2>
@@ -130,6 +141,64 @@ const LAB={TW:'3×<br>слово',DW:'2×<br>слово',TL:'3×<br>буква',
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 let G,H=[],pend=[],sel=-1,xmode=false,xsel=new Set(),armed='',armT=0,pickFor=null;
+const FIREBASE='';
+const DB=(()=>{try{return localStorage.getItem('erudit-db')}catch(e){}})()||FIREBASE;
+const HM=location.hash.match(/^#g-([a-z0-9]{6,})$/);
+let ON=null,ES=null,pushing=false,dirty=false,VV=0;
+const me=()=>ON?ON.seat:G.turn;
+const myTurn=()=>!ON||G.turn===ON.seat;
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+function net(ok){$('net').hidden=ok}
+function changed(){VV=Math.max(VV+1,(G.v||0)+1,Date.now());G.v=VV;save();if(ON)push()}
+async function push(){dirty=true;if(pushing)return;pushing=true;
+  while(dirty){dirty=false;
+    if(!G.joined){try{const d=await (await fetch(DB+'/games/'+ON.id+'.json',{cache:'no-store'})).json();const r=d&&d.s&&JSON.parse(d.s).g;if(r&&r.joined){G.joined=true;G.names[1]=r.names[1];save();render()}}catch(e){}}
+    const body=JSON.stringify({v:G.v,s:JSON.stringify({g:G,h:H.slice(-10)})});
+    try{const r=await fetch(DB+'/games/'+ON.id+'.json',{method:'PUT',body});if(!r.ok)throw 0;net(true)}
+    catch(e){net(false);dirty=true;await new Promise(f=>setTimeout(f,4000))}}
+  pushing=false}
+async function pull(){try{const r=await fetch(DB+'/games/'+ON.id+'.json',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();net(true);if(d&&d.s)apply(d);return d||{}}catch(e){net(false);return null}}
+function apply(d){if(G&&d.v<=(G.v||0))return;
+  const wasTurn=G&&G.turn,wasLog=G&&G.log.length,s=JSON.parse(d.s);
+  G=s.g;H=s.h||[];G.v=d.v;VV=Math.max(VV,d.v);
+  if(!(ON.seat!=null&&G.turn===ON.seat&&wasTurn===G.turn&&wasLog===G.log.length))resetUI();
+  save();render();
+  if(ON.seat!=null&&G.turn===ON.seat&&wasTurn!==G.turn&&!G.over){try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){}}}
+function listen(){try{ES=new EventSource(DB+'/games/'+ON.id+'.json');
+    const h=ev=>{try{const m=JSON.parse(ev.data);if(m&&m.path==='/'&&m.data&&m.data.s)apply(m.data);else pull()}catch(e){pull()}};
+    ES.addEventListener('put',h);ES.addEventListener('patch',h);ES.onopen=()=>net(true)}catch(e){}
+  setInterval(pull,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()})}
+const link=()=>location.origin+location.pathname+'#g-'+ON.id;
+function setSeat(s){ON.seat=s;lsSet('erudit-seat-'+ON.id,s);$('join').hidden=true;render()}
+function askSeat(){const j=$('join');
+  if(!G.joined){$('joinT').textContent='Вас позвали в Эрудит';$('joinP').textContent=G.names[0]+' зовёт вас сыграть. Как вас зовут?';
+    $('joinRow').innerHTML='<input id="jn" maxlength="14" placeholder="Ваше имя"><button class="big" id="jgo">Играть</button>';
+    $('jgo').onclick=()=>{G.names[1]=$('jn').value.trim()||'Игрок 2';G.joined=true;setSeat(1);changed();render()}}
+  else{$('joinT').textContent='Кто вы в этой партии?';$('joinP').textContent='';
+    $('joinRow').innerHTML=G.names.map((n,i)=>'<button class="big" data-s="'+i+'">'+esc(n)+'</button>').join('');
+    $('joinRow').onclick=ev=>{const b=ev.target.closest('[data-s]');if(b)setSeat(+b.dataset.s)}}
+  j.hidden=false}
+async function startOnline(id){ON={id,seat:lsGet('erudit-seat-'+id)};
+  const s=lsGet('erudit-on-'+id);if(s&&s.g){G=s.g;H=s.h||[];VV=G.v||0;render();sizeBoard()}
+  const d=await pull();
+  if(!G){$('joinT').textContent=d?'Партия не найдена':'Нет связи с сервером';$('joinP').textContent=d?'Возможно, ссылка неполная. Попросите прислать её ещё раз.':'Проверьте интернет и попробуйте ещё раз.';
+    $('joinRow').innerHTML='<button class="big" onclick="location.reload()">Попробовать ещё раз</button><button class="sec" onclick="location.hash=\'\'">Играть на одном телефоне</button>';$('join').hidden=false;return}
+  if(ON.seat==null)askSeat();render();sizeBoard();listen()}
+function onBox(){const b=$('onBox');
+  if(!DB){b.innerHTML='<p class="note">Сетевая игра пока не настроена.</p>';return}
+  if(ON){b.innerHTML='<p class="note">Отправьте эту ссылку второму игроку. Ходы приходят сами, телефоны можно не передавать.</p><div class="row"><input class="link" id="lnk" readonly></div><div class="row"><button class="big" id="shr">Отправить ссылку</button><button class="sec" id="cpy">Скопировать</button></div><div class="row"><button class="sec" id="leave">Перейти к игре на одном телефоне</button></div>';
+    $('lnk').value=link();
+    $('shr').onclick=async()=>{try{await navigator.share({title:'Эрудит по-нашему',text:'Давай сыграем в Эрудит!',url:link()})}catch(e){$('lnk').select()}};
+    $('cpy').onclick=async()=>{try{await navigator.clipboard.writeText(link());$('cpy').textContent='Скопировано'}catch(e){$('lnk').select()}};
+    $('leave').onclick=()=>{location.hash=''};return}
+  b.innerHTML='<p class="note">Каждый ходит на своём телефоне. Создайте партию и отправьте ссылку.</p><div class="row"><input id="myn" maxlength="14" placeholder="Ваше имя"><button class="big" id="mk">Создать партию</button></div>';
+  $('myn').value=lsGet('erudit-myname')||'';
+  $('mk').onclick=()=>{const n=$('myn').value.trim()||'Игрок 1';lsSet('erudit-myname',n);
+    const id=Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('');
+    ON={id,seat:0};lsSet('erudit-seat-'+id,0);newGame([n,'Ждём игрока']);G.joined=false;VV=0;
+    history.replaceState(null,'','#g-'+id);changed();render();listen();onBox()}}
+addEventListener('hashchange',()=>location.reload());
 
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 function fill(p){while(G.racks[p].length<7&&G.bag.length)G.racks[p].push(G.bag.pop())}
@@ -137,7 +206,7 @@ function newGame(names){const bag=[];L.forEach((l,i)=>{for(let k=0;k<CNT[i];k++)
   G={names,scores:[0,0],racks:[[],[]],bag:shuffle(bag),board:Array(N*N).fill(null),turn:0,passes:0,log:[],last:[],over:false,hidden:false};
   fill(0);fill(1);H=[];resetUI()}
 function resetUI(){pend=[];sel=-1;xmode=false;xsel=new Set();armed=''}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({g:G,h:H}))}catch(e){}}
+function save(){lsSet(ON?'erudit-on-'+ON.id:KEY,{g:G,h:H})}
 function snap(){H.push(JSON.stringify(G));if(H.length>30)H.shift()}
 
 const at=c=>pend.find(p=>p.c===c)||G.board[c];
@@ -168,18 +237,18 @@ function commit(){const e=evaluate();if(!e.ok)return;snap();const p=G.turn;
   pend.map(x=>x.r).sort((a,b)=>b-a).forEach(i=>G.racks[p].splice(i,1));
   G.scores[p]+=e.pts;G.log.push({p,w:e.word,pts:e.pts});G.last=pend.map(x=>x.c);G.passes=0;fill(p);
   if(!G.racks[p].length&&!G.bag.length)finish(p);else next()}
-function next(){G.turn^=1;G.hidden=true;resetUI();save();render()}
+function next(){G.turn^=1;G.hidden=!ON;resetUI();changed();render()}
 function pass(word){G.passes++;G.log.push({p:G.turn,w:word,pts:0});if(G.passes>=4)finish(-1);else next()}
 function finish(f){const rem=G.racks.map(r=>r.reduce((s,l)=>s+VAL[l],0));
-  [0,1].forEach(p=>G.scores[p]-=rem[p]);if(f>=0)G.scores[f]+=rem[f^1];G.over=true;G.hidden=false;resetUI();save();render()}
+  [0,1].forEach(p=>G.scores[p]-=rem[p]);if(f>=0)G.scores[f]+=rem[f^1];G.over=true;G.hidden=false;resetUI();changed();render()}
 
-function tapCell(c){if(G.over||G.hidden||xmode)return;
+function tapCell(c){if(G.over||G.hidden||xmode||!myTurn())return;
   const pi=pend.findIndex(p=>p.c===c);if(pi>=0){pend.splice(pi,1);render();return}
   if(G.board[c]||sel<0)return;
-  const l=G.racks[G.turn][sel];pend.push({r:sel,c,l:l==='*'?null:l,b:l==='*'});
+  const l=G.racks[me()][sel];pend.push({r:sel,c,l:l==='*'?null:l,b:l==='*'});
   if(l==='*'){pickFor=c;$('picker').hidden=false}
   sel=-1;render()}
-function tapRack(i){if(G.over||G.hidden)return;
+function tapRack(i){if(G.over||G.hidden||!myTurn())return;
   if(xmode){xsel.has(i)?xsel.delete(i):xsel.add(i);render();return}
   const pi=pend.findIndex(p=>p.r===i);if(pi>=0){pend.splice(pi,1);sel=i;render();return}
   sel=sel===i?-1:i;render()}
@@ -187,25 +256,27 @@ function arm(k,fn){if(armed===k){armed='';fn()}else{armed=k;clearTimeout(armT);a
 
 function render(){
   const e=evaluate();
-  [0,1].forEach(p=>{const el=$('p'+p);el.querySelector('.n').textContent=G.names[p];el.querySelector('.s').textContent=G.scores[p];el.classList.toggle('on',!G.over&&G.turn===p)});
+  [0,1].forEach(p=>{const el=$('p'+p);el.querySelector('.n').textContent=G.names[p]+(ON&&ON.seat===p?' (вы)':'');el.querySelector('.s').textContent=G.scores[p];el.classList.toggle('on',!G.over&&G.turn===p)});
   $('bag').textContent=G.bag.length;
   const st=$('status');st.className='status';
   if(G.over){const w=G.scores[0]===G.scores[1]?'Ничья!':'Побеждает '+G.names[G.scores[0]>G.scores[1]?0:1]+'!';st.textContent='Игра окончена. '+w;st.className='status ok'}
   else if(e.ok){st.innerHTML=esc(e.word)+' <b>+'+e.pts+'</b>'+(e.bonus?' (все 7 фишек!)':'');st.className='status ok'}
   else if(e.msg){st.textContent=e.msg;st.className='status err'}
   else if(xmode)st.textContent='Отметьте фишки, которые хотите поменять';
+  else if(ON&&!myTurn())st.textContent=ON.seat==null?'':'Ходит '+G.names[G.turn]+'. Ждём ход…';
+  else if(ON&&!G.joined&&!pend.length&&sel<0)st.textContent='Отправьте ссылку второму игроку: меню ☰';
   else if(G.hidden)st.textContent='';
   else{const l=G.log[G.log.length-1];st.textContent=sel>=0?'Теперь нажмите на клетку':l?G.names[l.p]+': '+l.w+(l.pts?' +'+l.pts:''):'Выберите фишку, потом клетку'}
   const lastSet=new Set(G.last),pset=new Map(pend.map(p=>[p.c,p]));
   $('board').innerHTML=G.board.map((t,c)=>{const p=pset.get(c),tile=p||t;
     if(tile){const l=tile.l||'?';return '<div class="c" data-c="'+c+'"><span class="t'+(p?' pend':'')+(tile.b?' bl':'')+(!p&&lastSet.has(c)?' last':'')+'">'+esc(l)+'<sub>'+(tile.b?'':VAL[l]??'')+'</sub></span></div>'}
     return '<div class="c '+PR[c]+(c===CTR?' ctr':'')+'" data-c="'+c+'">'+(c===CTR?'★':(LAB[PR[c]]||''))+'</div>'}).join('');
-  const used=new Set(pend.map(p=>p.r)),rack=G.racks[G.turn];
+  const used=new Set(pend.map(p=>p.r)),rack=G.racks[me()]||[];
   $('rack').innerHTML=Array.from({length:7},(_,i)=>{const l=rack[i];if(l===undefined)return '<div></div>';
     const cls='rt'+(used.has(i)?' gone':'')+(sel===i?' sel':'')+(xsel.has(i)?' xs':'');
     return '<button class="'+cls+'" data-i="'+i+'">'+(l==='*'?'★':esc(l))+'<sub>'+(l==='*'?'':VAL[l])+'</sub></button>'}).join('');
-  $('cover').hidden=!G.hidden;$('coverTxt').textContent='Ходит '+G.names[G.turn]+'. Передайте телефон.';
-  const dis=G.over||G.hidden;
+  $('cover').hidden=!G.hidden||!!ON;document.title=ON&&myTurn()&&ON.seat!=null&&!G.over?'Ваш ход! Эрудит':'Эрудит по-нашему';$('coverTxt').textContent='Ходит '+G.names[G.turn]+'. Передайте телефон.';
+  const dis=G.over||G.hidden||!myTurn();
   if(xmode)$('acts').innerHTML='<button class="ab" data-a="xcancel" style="grid-column:span 2">Отмена</button><button class="ab go" data-a="xdo" style="grid-column:span 3"'+(xsel.size&&xsel.size<=G.bag.length?'':' disabled')+'>Поменять '+xsel.size+'</button>';
   else $('acts').innerHTML=[['back','Вернуть',dis||!pend.length],['mix','Мешать',dis],['x','Обмен',dis||!G.bag.length],['pass',armed==='pass'?'Точно пас?':'Пас',dis]]
     .map(([a,t,d])=>'<button class="ab'+(armed===a?' warn':'')+'" data-a="'+a+'"'+(d?' disabled':'')+'>'+t+'</button>').join('')+
@@ -226,12 +297,12 @@ $('acts').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!
   else if(a==='pass')arm('pass',()=>{snap();pass('пас')})
   else if(a==='go')commit()});
 $('reveal').onclick=()=>{G.hidden=false;render()};
-$('menuBtn').onclick=()=>{$('n0').value=G.names[0];$('n1').value=G.names[1];$('newGame').textContent='Начать новую игру';armed='';$('menu').hidden=false};
+$('menuBtn').onclick=()=>{$('n0').value=G.names[0];$('n1').value=G.names[1];$('newGame').textContent='Начать новую игру';armed='';onBox();$('menu').hidden=false};
 $('closeMenu').onclick=()=>{$('menu').hidden=true};
 $('menu').onclick=ev=>{if(ev.target.id==='menu')$('menu').hidden=true};
 $('newGame').onclick=()=>{if(armed!=='new'&&G.log.length&&!G.over){armed='new';$('newGame').textContent='Точно? Текущая партия пропадёт';return}
-  armed='';newGame([$('n0').value.trim()||'Игрок 1',$('n1').value.trim()||'Игрок 2']);$('menu').hidden=true;render()};
-$('undo').onclick=()=>{if(!H.length)return;G=JSON.parse(H.pop());G.hidden=true;resetUI();$('menu').hidden=true;render()};
+  armed='';newGame([$('n0').value.trim()||'Игрок 1',$('n1').value.trim()||'Игрок 2']);if(ON){G.joined=true;changed()}$('menu').hidden=true;render()};
+$('undo').onclick=()=>{if(!H.length)return;G=JSON.parse(H.pop());G.hidden=!ON;resetUI();changed();$('menu').hidden=true;render()};
 $('letters').innerHTML=L.map(l=>'<button data-l="'+l+'">'+l+'</button>').join('');
 $('letters').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const p=pend.find(x=>x.c===pickFor);if(p)p.l=b.dataset.l;$('picker').hidden=true;render()};
 $('pickCancel').onclick=()=>{pend=pend.filter(x=>x.c!==pickFor||x.l);$('picker').hidden=true;render()};
@@ -241,7 +312,7 @@ const sizeBoard=()=>{const s=Math.floor(Math.min(wrap.clientWidth,wrap.clientHei
 const ro=new ResizeObserver(sizeBoard);ro.observe(wrap);
 
 window.claude?.hot?.snapshot?.(()=>({g:G,h:H}));
-const start=d=>{let s=d&&d.g?d:null;if(!s){try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
+const start=d=>{if(HM&&DB){startOnline(HM[1]);return}let s=d&&d.g?d:null;if(!s){try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
   if(s&&s.g){G=s.g;H=s.h||[];resetUI()}else newGame(['Игрок 1','Игрок 2']);render();sizeBoard()};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
