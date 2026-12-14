@@ -25,7 +25,10 @@ body{background:radial-gradient(ellipse at 50% 35%,#14493b,#071c16 75%) fixed va
 button{font:inherit;color:inherit;cursor:pointer;border:0}
 #app{height:100%;max-width:600px;margin:0 auto;display:flex;flex-direction:column;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 10px) 0 calc(env(safe-area-inset-bottom,0px) + 10px)}
 .top,.status,.net,.rackarea,.acts{margin-left:max(3vw,10px,env(safe-area-inset-left,0px));margin-right:max(3vw,10px,env(safe-area-inset-right,0px))}
-.top{display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;align-items:stretch}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:stretch}
+.pls{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.pls.many .pl{padding:5px 7px}
+.pls.many .s{font-size:21px}
 .pl{background:var(--felt);border-radius:12px;padding:6px 10px;text-align:left;display:flex;flex-direction:column;border:2px solid transparent}
 .pl.on{border-color:var(--acc);background:#1a5a45}
 .pl .n{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -43,8 +46,16 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .hist li:first-child{font-size:16px}
 .hist .who{flex:0 0 auto;color:var(--mute);min-width:5.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%}
 .hist .who.p1{color:#ffc98a}
+.hist .who.p2{color:#9fd3ff}
+.hist .who.p3{color:#d9b8ff}
 .hist .w{flex:1;font-weight:600;letter-spacing:.02em}
 .hist .pts{flex:0 0 auto;color:var(--acc);font-weight:700;font-variant-numeric:tabular-nums}
+.hist li[data-i]{cursor:pointer}
+.hist .own{margin-left:5px;font-size:12px;font-weight:500;color:#ffb3a3;border:1px solid #ffb3a366;border-radius:6px;padding:0 4px}
+.c.wok::after,.c.wbad::after,.c.hl::after{content:'';position:absolute;inset:0;border-radius:3px;z-index:2;pointer-events:none;box-shadow:inset 0 0 0 2px #5be08a}
+.c.wbad::after{box-shadow:inset 0 0 0 2px #ff5a4a;background:#ff5a4a22}
+.c.hl::after{box-shadow:inset 0 0 0 3px #ffc53d;background:#ffc53d22}
+.go.add{background:#e8735c;color:#fff;font-size:14px;line-height:1.1}
 .hist .empty{color:var(--mute);justify-content:center;border:0}
 .board{display:grid;grid-template-columns:repeat(15,1fr);gap:2px;padding:2px;aspect-ratio:1;width:100%;background:#08201a}
 .c{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:3px;background:#174a3b;box-shadow:inset 0 1px 2px #000a,inset 0 -1px 0 #ffffff12;font-weight:800;line-height:1;font-size:calc(var(--cs,24px)*.48);letter-spacing:-.03em;color:#fff;overflow:hidden}
@@ -97,9 +108,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 </style>
 <div id="app">
   <header class="top">
-    <div class="pl" id="p0"><span class="n"></span><span class="s"></span></div>
+    <div class="pls" id="pls"></div>
     <div class="bag">в мешке<b id="bag">0</b></div>
-    <div class="pl" id="p1"><span class="n"></span><span class="s"></span></div>
     <button class="menu" id="menuBtn" aria-label="Меню">☰</button>
   </header>
   <div class="status" id="status"></div>
@@ -117,19 +127,22 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
   <h3>Игра на двух телефонах</h3>
   <div id="onBox"></div>
   <h3>Новая игра</h3>
-  <div class="row"><input id="n0" maxlength="14" placeholder="Первый игрок"><input id="n1" maxlength="14" placeholder="Второй игрок"></div>
+  <div class="row"><input id="n0" maxlength="14" placeholder="Игрок 1"><input id="n1" maxlength="14" placeholder="Игрок 2"></div>
+  <div class="row"><input id="n2" maxlength="14" placeholder="Игрок 3 (можно пусто)"><input id="n3" maxlength="14" placeholder="Игрок 4 (можно пусто)"></div>
   <div class="row"><button class="big" id="newGame">Начать новую игру</button></div>
   <h3>Наши правила</h3>
   <ul>
     <li>Слово пишется только слева направо или сверху вниз, по прямой, без поворотов.</li>
     <li>За один ход можно выложить несколько слов, как в сканворде, если они соединены между собой. Очки за все слова складываются.</li>
     <li>В слове должна быть хотя бы одна буква, которая уже лежит на поле. Она может стоять в любом месте слова.</li>
+    <li>Слова проверяются по словарю русских существительных. Если слова там нет, можно переставить буквы или нажать «В словарь»: слово попадёт в ваш словарь, а в истории будет помечено, чтобы соперник мог проверить.</li>
+    <li>Нажмите на ход в истории, и его слова подсветятся на поле.</li>
     <li>Слова могут касаться друг друга. Случайные сочетания букв рядом не проверяются и не считаются.</li>
     <li>Первое слово проходит через звёздочку в центре.</li>
     <li>Бонусы работают только под новыми фишками. Все 7 фишек за ход: +15.</li>
     <li>Звёздочка может стать любой буквой и стоит столько же, сколько эта буква. На поле такая фишка отмечена красной звёздочкой в углу.</li>
     <li>Если у вас есть настоящая буква, которая на поле стоит звёздочкой, в свой ход выберите эту букву и нажмите на звёздочку на поле: буква ляжет на поле, а звёздочка перейдёт к вам. Ход при этом не заканчивается.</li>
-    <li>Конец игры: мешок пуст и кто-то выложил все фишки, или четыре паса/обмена подряд. Остаток фишек на руке вычитается.</li>
+    <li>Конец игры: мешок пуст и кто-то выложил все фишки, или каждый игрок дважды подряд спасовал или поменял фишки. Остаток фишек на руке вычитается, а тот, кто закончил, получает очки за фишки соперников.</li>
   </ul>
   <h3>Ходы</h3>
   <ul class="log" id="log"></ul>
@@ -156,7 +169,11 @@ const PR=[...Array(N*N)].map((_,i)=>{const r=Math.min(i/N|0,14-(i/N|0)),c=Math.m
 const LAB={TW:'3С',DW:'2С',TL:'3Б',DL:'2Б'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-let note='',G,H=[],pend=[],sel=-1,xmode=false,xsel=new Set(),armed='',armT=0,pickFor=null;
+let DICT=null,hl=null,hlT=0,note='',G,H=[],pend=[],sel=-1,xmode=false,xsel=new Set(),armed='',armT=0,pickFor=null;
+fetch('words.txt').then(r=>r.ok?r.text():Promise.reject()).then(t=>{DICT=new Set(t.split('\n'));if(G)render()}).catch(()=>{});
+const MY=new Set((()=>{try{return JSON.parse(localStorage.getItem('erudit-mydict'))||[]}catch(e){return[]}})());
+const isWord=w=>!!DICT&&(DICT.has(w)||MY.has(w)||(G.added||[]).includes(w));
+const known=w=>!DICT||isWord(w);
 const FIREBASE='https://erudit-1358d-default-rtdb.firebaseio.com';
 const DB=(()=>{try{return localStorage.getItem('erudit-db')}catch(e){}})()||FIREBASE;
 const HM=location.hash.match(/^#g-([a-z0-9]{6,})$/);
@@ -169,7 +186,6 @@ function net(ok){$('net').hidden=ok}
 function changed(){VV=Math.max(VV+1,(G.v||0)+1,Date.now());G.v=VV;save();if(ON)push()}
 async function push(){dirty=true;if(pushing)return;pushing=true;
   while(dirty){dirty=false;
-    if(!G.joined){try{const d=await (await fetch(DB+'/games/'+ON.id+'.json',{cache:'no-store'})).json();const r=d&&d.s&&JSON.parse(d.s).g;if(r&&r.joined){G.joined=true;G.names[1]=r.names[1];save();render()}}catch(e){}}
     const body=JSON.stringify({v:G.v,s:JSON.stringify({g:G,h:H.slice(-10)})});
     try{const r=await fetch(DB+'/games/'+ON.id+'.json',{method:'PUT',body});if(!r.ok)throw 0;net(true)}
     catch(e){net(false);dirty=true;await new Promise(f=>setTimeout(f,4000))}}
@@ -177,7 +193,7 @@ async function push(){dirty=true;if(pushing)return;pushing=true;
 async function pull(){try{const r=await fetch(DB+'/games/'+ON.id+'.json',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();net(true);if(d&&d.s)apply(d);return d||{}}catch(e){net(false);return null}}
 function apply(d){if(G&&d.v<=(G.v||0))return;
   const wasTurn=G&&G.turn,wasLog=G&&G.log.length,s=JSON.parse(d.s);
-  G=s.g;H=s.h||[];G.v=d.v;VV=Math.max(VV,d.v);
+  G=s.g;H=s.h||[];G.v=d.v;VV=Math.max(VV,d.v);(G.added||[]).forEach(w=>MY.add(w));lsSet('erudit-mydict',[...MY]);
   if(!(ON.seat!=null&&G.turn===ON.seat&&wasTurn===G.turn&&wasLog===G.log.length))resetUI();
   save();render();
   if(ON.seat!=null&&G.turn===ON.seat&&wasTurn!==G.turn&&!G.over){try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){}}}
@@ -187,14 +203,17 @@ function listen(){try{ES=new EventSource(DB+'/games/'+ON.id+'.json');
   setInterval(pull,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()})}
 const link=()=>location.origin+location.pathname+'#g-'+ON.id;
 function setSeat(s){ON.seat=s;lsSet('erudit-seat-'+ON.id,s);$('join').hidden=true;render()}
-function askSeat(){const j=$('join');
-  if(!G.joined){$('joinT').textContent='Вас позвали в Эрудит';$('joinP').textContent=G.names[0]+' зовёт вас сыграть. Как вас зовут?';
-    $('joinRow').innerHTML='<input id="jn" maxlength="14" placeholder="Ваше имя"><button class="big" id="jgo">Играть</button>';
-    $('jgo').onclick=()=>{G.names[1]=$('jn').value.trim()||'Игрок 2';G.joined=true;setSeat(1);changed();render()}}
-  else{$('joinT').textContent='Кто вы в этой партии?';$('joinP').textContent='';
-    $('joinRow').innerHTML=G.names.map((n,i)=>'<button class="big" data-s="'+i+'">'+esc(n)+'</button>').join('');
-    $('joinRow').onclick=ev=>{const b=ev.target.closest('[data-s]');if(b)setSeat(+b.dataset.s)}}
+function askSeat(){const j=$('join'),can=G.names.length<4&&!G.over;
+  $('joinT').textContent='Вас позвали в Эрудит';
+  $('joinP').textContent=(G.names.length?'Играют: '+G.names.join(', ')+'. ':'')+(can?'Как вас зовут?':'Мест больше нет. Кто вы из игроков?');
+  $('joinRow').innerHTML=(can?'<input id="jn" maxlength="14" placeholder="Ваше имя"><button class="big" id="jgo">Играть</button>':'')+
+    (G.names.length?'<p class="note" style="flex-basis:100%">'+(can?'Или, если вы уже в этой партии:':'')+'</p>'+G.names.map((n,i)=>'<button class="sec" data-s="'+i+'">Я '+esc(n)+'</button>').join(''):'');
+  if(can)$('jgo').onclick=()=>joinAs($('jn').value.trim()||'Игрок '+(G.names.length+1));
+  $('joinRow').onclick=ev=>{const b=ev.target.closest('[data-s]');if(b)setSeat(+b.dataset.s)};
   j.hidden=false}
+async function joinAs(name){try{const d=await (await fetch(DB+'/games/'+ON.id+'.json',{cache:'no-store'})).json();if(d&&d.s){const s=JSON.parse(d.s);G=s.g;H=s.h||[];G.v=d.v;VV=Math.max(VV,d.v)}}catch(e){}
+  if(G.names.length>=4){askSeat();return}
+  const p=G.names.length;G.names.push(name);G.scores.push(0);G.racks.push([]);fill(p);setSeat(p);changed();render()}
 async function startOnline(id){ON={id,seat:lsGet('erudit-seat-'+id)};
   const s=lsGet('erudit-on-'+id);if(s&&s.g){G=s.g;H=s.h||[];VV=G.v||0;render();sizeBoard()}
   const d=await pull();
@@ -203,7 +222,7 @@ async function startOnline(id){ON={id,seat:lsGet('erudit-seat-'+id)};
   if(ON.seat==null)askSeat();render();sizeBoard();listen()}
 function onBox(){const b=$('onBox');
   if(!DB){b.innerHTML='<p class="note">Сетевая игра пока не настроена.</p>';return}
-  if(ON){b.innerHTML='<p class="note">Отправьте эту ссылку второму игроку. Ходы приходят сами, телефоны можно не передавать.</p><div class="row"><input class="link" id="lnk" readonly></div><div class="row"><button class="big" id="shr">Отправить ссылку</button><button class="sec" id="cpy">Скопировать</button></div><div class="row"><button class="sec" id="leave">Перейти к игре на одном телефоне</button></div>';
+  if(ON){b.innerHTML='<p class="note">Отправьте эту ссылку остальным (можно до 4 игроков). Ходы приходят сами, телефоны можно не передавать. Новые игроки могут присоединиться и посреди партии.</p><div class="row"><input class="link" id="lnk" readonly></div><div class="row"><button class="big" id="shr">Отправить ссылку</button><button class="sec" id="cpy">Скопировать</button></div><div class="row"><button class="sec" id="leave">Перейти к игре на одном телефоне</button></div>';
     $('lnk').value=link();
     $('shr').onclick=async()=>{try{await navigator.share({title:'Эрудит по-нашему',text:'Давай сыграем в Эрудит!',url:link()})}catch(e){$('lnk').select()}};
     $('cpy').onclick=async()=>{try{await navigator.clipboard.writeText(link());$('cpy').textContent='Скопировано'}catch(e){$('lnk').select()}};
@@ -212,15 +231,15 @@ function onBox(){const b=$('onBox');
   $('myn').value=lsGet('erudit-myname')||'';
   $('mk').onclick=()=>{const n=$('myn').value.trim()||'Игрок 1';lsSet('erudit-myname',n);
     const id=Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('');
-    ON={id,seat:0};lsSet('erudit-seat-'+id,0);newGame([n,'Ждём игрока']);G.joined=false;VV=0;
+    ON={id,seat:0};lsSet('erudit-seat-'+id,0);newGame([n]);VV=0;
     history.replaceState(null,'','#g-'+id);changed();render();listen();onBox()}}
 addEventListener('hashchange',()=>location.reload());
 
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 function fill(p){while(G.racks[p].length<7&&G.bag.length)G.racks[p].push(G.bag.pop())}
 function newGame(names){const bag=[];L.forEach((l,i)=>{for(let k=0;k<CNT[i];k++)bag.push(l)});bag.push('*','*');
-  G={names,scores:[0,0],racks:[[],[]],bag:shuffle(bag),board:Array(N*N).fill(null),turn:0,passes:0,log:[],last:[],over:false,hidden:false};
-  fill(0);fill(1);H=[];resetUI()}
+  G={names,scores:names.map(()=>0),racks:names.map(()=>[]),bag:shuffle(bag),board:Array(N*N).fill(null),turn:0,passes:0,log:[],last:[],over:false,hidden:false};
+  names.forEach((_,p)=>fill(p));H=[];resetUI()}
 function resetUI(){pend=[];sel=-1;xmode=false;xsel=new Set();armed=''}
 function save(){lsSet(ON?'erudit-on-'+ON.id:KEY,{g:G,h:H})}
 function snap(){H.push(JSON.stringify(G));if(H.length>30)H.shift()}
@@ -232,32 +251,36 @@ function evaluate(){
   const cs=pend.map(p=>p.c),isNew=c=>cs.includes(c);
   const filled=(r,c)=>r>=0&&r<N&&c>=0&&c<N&&!!at(r*N+c);
   const runAt=(c0,d)=>{const dr=d?1:0,dc=d?0:1;let r=c0/N|0,c=c0%N;while(filled(r-dr,c-dc)){r-=dr;c-=dc}const o=[];while(filled(r,c)){o.push(r*N+c);r+=dr;c+=dc}return o};
-  // слова хода: прямые отрезки, где 2+ новые фишки; одиночная новая фишка берёт свой самый длинный отрезок
-  const words=[],seen=new Set();
-  for(const c of cs)for(const d of [0,1]){const r=runAt(c,d),k=d+':'+r[0];if(r.length<2||seen.has(k))continue;seen.add(k);if(r.filter(isNew).length>=2)words.push(r)}
-  for(const c of cs){if(words.some(w=>w.includes(c)))continue;const a=runAt(c,0),b=runAt(c,1),r=a.length>=b.length?a:b;
-    if(r.length<2)return{ok:false,msg:'Каждая новая буква должна быть частью слова'};words.push(r)}
-  // все слова хода связаны между собой
-  const grp=[0];for(let changed=true;changed;){changed=false;words.forEach((w,i)=>{if(!grp.includes(i)&&grp.some(j=>words[j].some(c=>w.includes(c)))){grp.push(i);changed=true}})}
-  if(grp.length<words.length)return{ok:false,msg:'Все слова хода должны соединяться между собой'};
+  // слова хода: из всех прямых отрезков через новые буквы берём те, что добавляют ещё не засчитанные новые буквы;
+  // сначала слова из словаря, затем отрезки с большим числом новых букв, затем длинные
+  const cand=[],seen=new Set();
+  for(const c of cs)for(const d of [0,1]){const r=runAt(c,d),k=d+':'+r[0];if(r.length<2||seen.has(k))continue;seen.add(k);const w=r.map(q=>at(q).l).join('');cand.push({r,n:r.filter(isNew).length,k:isWord(w)?1:0})}
+  cand.sort((x,y)=>y.k-x.k||y.n-x.n||y.r.length-x.r.length);
+  const words=[],cov=new Set();
+  for(const x of cand)if(x.r.some(c=>isNew(c)&&!cov.has(c))){words.push(x.r);x.r.forEach(c=>cov.add(c))}
+  if(cs.some(c=>!cov.has(c)))return{ok:false,msg:'Каждая новая буква должна быть частью слова'};
+  // каждое слово опирается на букву на поле (или на центр в первом ходу) либо соединено с другим словом хода
   const empty=G.board.every(x=>!x);
-  if(empty&&!words.some(w=>w.includes(CTR)))return{ok:false,msg:'Первое слово проходит через звёздочку в центре'};
-  if(!empty&&!words.some(w=>w.some(c=>G.board[c])))return{ok:false,msg:'Слово должно проходить через букву на поле'};
+  const grp=[];words.forEach((w,i)=>{if(empty?w.includes(CTR):w.some(c=>G.board[c]))grp.push(i)});
+  if(!grp.length)return{ok:false,msg:empty?'Первое слово проходит через звёздочку в центре':'Слово должно проходить через букву на поле'};
+  for(let ch=true;ch;){ch=false;words.forEach((w,i)=>{if(!grp.includes(i)&&grp.some(j=>words[j].some(c=>w.includes(c)))){grp.push(i);ch=true}})}
+  if(grp.length<words.length)return{ok:false,msg:'Каждое слово должно опираться на букву на поле или на другое слово хода'};
   const score=w=>{let sum=0,wm=1;for(const c of w){const t=at(c);let v=VAL[t.l];if(!G.board[c]){const p=PR[c];if(p==='DL')v*=2;if(p==='TL')v*=3;if(p==='DW')wm*=2;if(p==='TW')wm*=3}sum+=v}return sum*wm};
-  const list=words.map(w=>({w:w.map(c=>at(c).l).join(''),pts:score(w)}));
+  const list=words.map(w=>({w:w.map(c=>at(c).l).join(''),pts:score(w),cells:w}));
+  const bad=list.filter(x=>!known(x.w)).map(x=>x.w);
   const bonus=pend.length===7?15:0;
-  return{ok:true,list,word:list.map(x=>x.w).join(', '),pts:list.reduce((s,x)=>s+x.pts,0)+bonus,bonus};
+  return{ok:true,bad,list,word:list.map(x=>x.w).join(', '),pts:list.reduce((s,x)=>s+x.pts,0)+bonus,bonus};
 }
 
-function commit(){const e=evaluate();if(!e.ok)return;snap();const p=G.turn;
+function commit(){const e=evaluate();if(!e.ok||e.bad.length)return;snap();const p=G.turn;
   pend.forEach(x=>G.board[x.c]={l:x.l,b:x.b,p});
   pend.map(x=>x.r).sort((a,b)=>b-a).forEach(i=>G.racks[p].splice(i,1));
-  G.scores[p]+=e.pts;G.log.push({p,w:e.word,pts:e.pts});G.last=pend.map(x=>x.c);G.passes=0;fill(p);
+  G.scores[p]+=e.pts;G.log.push({p,w:e.word,pts:e.pts,cells:[...new Set(e.list.flatMap(x=>x.cells))]});G.last=pend.map(x=>x.c);G.passes=0;fill(p);
   if(!G.racks[p].length&&!G.bag.length)finish(p);else next()}
-function next(){G.turn^=1;G.hidden=!ON;resetUI();changed();render()}
-function pass(word){G.passes++;G.log.push({p:G.turn,w:word,pts:0});if(G.passes>=4)finish(-1);else next()}
+function next(){G.turn=(G.turn+1)%G.names.length;G.hidden=!ON;resetUI();changed();render()}
+function pass(word){G.passes++;G.log.push({p:G.turn,w:word,pts:0});if(G.passes>=2*G.names.length)finish(-1);else next()}
 function finish(f){const rem=G.racks.map(r=>r.reduce((s,l)=>s+VAL[l],0));
-  [0,1].forEach(p=>G.scores[p]-=rem[p]);if(f>=0)G.scores[f]+=rem[f^1];G.over=true;G.hidden=false;resetUI();changed();render()}
+  G.scores=G.scores.map((s,p)=>s-rem[p]);if(f>=0)G.scores[f]+=rem.reduce((a,b)=>a+b,0)-rem[f];G.over=true;G.hidden=false;resetUI();changed();render()}
 
 function tapCell(c){if(G.over||G.hidden||xmode||!myTurn())return;note='';
   const bt=G.board[c];
@@ -278,38 +301,43 @@ function arm(k,fn){if(armed===k){armed='';fn()}else{armed=k;clearTimeout(armT);a
 
 function render(){
   const e=evaluate();
-  [0,1].forEach(p=>{const el=$('p'+p);el.querySelector('.n').textContent=G.names[p]+(ON&&ON.seat===p?' (вы)':'');el.querySelector('.s').textContent=G.scores[p];el.classList.toggle('on',!G.over&&G.turn===p)});
+  $('pls').className='pls'+(G.names.length>2?' many':'');
+  $('pls').innerHTML=G.names.map((n,p)=>'<div class="pl'+(!G.over&&G.turn===p?' on':'')+'"><span class="n">'+esc(n)+(ON&&ON.seat===p?' (вы)':'')+'</span><span class="s">'+G.scores[p]+'</span></div>').join('');
   $('bag').textContent=G.bag.length;
   const st=$('status');st.className='status';
-  if(G.over){const w=G.scores[0]===G.scores[1]?'Ничья!':'Побеждает '+G.names[G.scores[0]>G.scores[1]?0:1]+'!';st.textContent='Игра окончена. '+w;st.className='status ok'}
+  if(G.over){const mx=Math.max(...G.scores),win=G.names.filter((n,p)=>G.scores[p]===mx),w=win.length>1?'Ничья: '+win.join(', ')+'!':'Побеждает '+win[0]+'!';st.textContent='Игра окончена. '+w;st.className='status ok'}
+  else if(e.ok&&e.bad.length){st.innerHTML=esc(e.bad.join(', '))+': нет в словаре. Переставьте буквы или добавьте в словарь';st.className='status err'}
   else if(e.ok){st.innerHTML=e.list.map(x=>esc(x.w)+' +'+x.pts).join(' · ')+(e.bonus?' · все 7 фишек +15':'')+(e.list.length>1||e.bonus?' = <b>'+e.pts+'</b>':' <b>✓</b>');st.className='status ok'}
   else if(e.msg){st.textContent=e.msg;st.className='status err'}
   else if(note){st.textContent=note;st.className='status ok'}
   else if(xmode)st.textContent='Отметьте фишки, которые хотите поменять';
   else if(ON&&!myTurn())st.textContent=ON.seat==null?'':'Ходит '+G.names[G.turn]+'. Ждём ход…';
-  else if(ON&&!G.joined&&!pend.length&&sel<0)st.textContent='Отправьте ссылку второму игроку: меню ☰';
+  else if(ON&&G.names.length<2)st.textContent='Ждём игроков. Отправьте ссылку: меню ☰';
   else if(G.hidden)st.textContent='';
   else{const l=G.log[G.log.length-1];st.textContent=sel>=0?'Теперь нажмите на клетку':l?G.names[l.p]+': '+l.w+(l.pts?' +'+l.pts:''):'Выберите фишку, потом клетку'}
-  const lastSet=new Set(G.last),pset=new Map(pend.map(p=>[p.c,p]));
+  const lastSet=new Set(G.last),pset=new Map(pend.map(p=>[p.c,p])),wcls=new Map();
+  if(e.ok)e.list.forEach(x=>x.cells.forEach(c=>{if(wcls.get(c)!=='wbad')wcls.set(c,e.bad.includes(x.w)?'wbad':'wok')}));
+  if(hl)hl.forEach(c=>wcls.set(c,'hl'));
   $('board').innerHTML=G.board.map((t,c)=>{const p=pset.get(c),tile=p||t;
-    if(tile){const l=tile.l||'?';return '<div class="c" data-c="'+c+'"><span style="--g:'+(c*29%41)+'px" class="t'+(p?' pend':'')+(tile.b?' bl':'')+(!p&&lastSet.has(c)?' last':'')+'">'+esc(l)+'<sub>'+(VAL[l]??'')+'</sub>'+(tile.b?'<i class="star">★</i>':'')+'</span></div>'}
+    if(tile){const l=tile.l||'?';return '<div class="c '+(wcls.get(c)||'')+'" data-c="'+c+'"><span style="--g:'+(c*29%41)+'px" class="t'+(p?' pend':'')+(tile.b?' bl':'')+(!p&&lastSet.has(c)?' last':'')+'">'+esc(l)+'<sub>'+(VAL[l]??'')+'</sub>'+(tile.b?'<i class="star">★</i>':'')+'</span></div>'}
     return '<div class="c '+PR[c]+(c===CTR?' ctr':'')+'" data-c="'+c+'">'+(c===CTR?'★':(LAB[PR[c]]||''))+'</div>'}).join('');
   const used=new Set(pend.map(p=>p.r)),rack=G.racks[me()]||[];
   $('rack').innerHTML=Array.from({length:7},(_,i)=>{const l=rack[i];if(l===undefined)return '<div></div>';
     const cls='rt'+(used.has(i)?' gone':'')+(sel===i?' sel':'')+(xsel.has(i)?' xs':'');
     return '<button style="--g:'+(i*17%41)+'px" class="'+cls+'" data-i="'+i+'">'+(l==='*'?'★':esc(l))+'<sub>'+(l==='*'?'':VAL[l])+'</sub></button>'}).join('');
   $('cover').hidden=!G.hidden||!!ON;document.title=ON&&myTurn()&&ON.seat!=null&&!G.over?'Ваш ход! Эрудит':'Эрудит по-нашему';$('coverTxt').textContent='Ходит '+G.names[G.turn]+'. Передайте телефон.';
-  const dis=G.over||G.hidden||!myTurn();
+  const dis=G.over||G.hidden||!myTurn()||(!!ON&&G.names.length<2);
   if(xmode)$('acts').innerHTML='<button class="ab" data-a="xcancel" style="grid-column:span 2">Отмена</button><button class="ab go" data-a="xdo" style="grid-column:span 3"'+(xsel.size&&xsel.size<=G.bag.length?'':' disabled')+'>Поменять '+xsel.size+'</button>';
   else $('acts').innerHTML=[['back','Вернуть',dis||!pend.length],['mix','Мешать',dis],['x','Обмен',dis||!G.bag.length],['pass',armed==='pass'?'Точно пас?':'Пас',dis]]
     .map(([a,t,d])=>'<button class="ab'+(armed===a?' warn':'')+'" data-a="'+a+'"'+(d?' disabled':'')+'>'+t+'</button>').join('')+
-    '<button class="ab go" data-a="go"'+(e.ok&&!dis?'':' disabled')+'>'+(e.ok?'Ход +'+e.pts:'Ход')+'</button>';
-  $('hist').innerHTML=G.log.slice().reverse().map(l=>'<li><span class="who p'+l.p+'">'+esc(G.names[l.p])+'</span><span class="w">'+esc(l.w)+'</span><span class="pts">'+(l.pts?'+'+l.pts:'')+'</span></li>').join('')||'<li class="empty">Здесь будут все слова партии</li>';
+    (e.ok&&e.bad.length?'<button class="ab go add" data-a="add"'+(dis?' disabled':'')+'>В словарь: '+esc(e.bad.join(', '))+'</button>':'<button class="ab go" data-a="go"'+(e.ok&&!dis?'':' disabled')+'>'+(e.ok?'Ход +'+e.pts:'Ход')+'</button>');
+  $('hist').innerHTML=G.log.map((l,i)=>[l,i]).reverse().map(([l,i])=>'<li data-i="'+i+'"><span class="who p'+l.p+'">'+esc(G.names[l.p])+'</span><span class="w">'+l.w.split(', ').map(w=>esc(w)+((G.added||[]).includes(w)?'<small class="own">свой словарь</small>':'')).join(', ')+'</span><span class="pts">'+(l.pts?'+'+l.pts:'')+'</span></li>').join('')||'<li class="empty">Здесь будут все слова партии</li>';
   $('undo').disabled=!H.length;
   $('log').innerHTML=G.log.slice().reverse().map(l=>'<li><span>'+esc(G.names[l.p])+': '+esc(l.w)+'</span><b>'+(l.pts?'+'+l.pts:'')+'</b></li>').join('')||'<li>Пока ходов не было</li>';
   save();
 }
 
+$('hist').addEventListener('click',ev=>{const li=ev.target.closest('li[data-i]');if(!li)return;const l=G.log[+li.dataset.i];if(!l||!l.cells)return;hl=new Set(l.cells);clearTimeout(hlT);hlT=setTimeout(()=>{hl=null;render()},3000);render()});
 $('board').addEventListener('click',ev=>{const c=ev.target.closest('.c');if(c)tapCell(+c.dataset.c)});
 $('rack').addEventListener('click',ev=>{const b=ev.target.closest('.rt');if(b)tapRack(+b.dataset.i)});
 $('acts').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||b.disabled)return;const a=b.dataset.a;
@@ -319,13 +347,14 @@ $('acts').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!
   else if(a==='xcancel'){xmode=false;xsel=new Set();render()}
   else if(a==='xdo'){snap();const r=G.racks[G.turn],idx=[...xsel].sort((a,b)=>b-a),out=idx.map(i=>r.splice(i,1)[0]);fill(G.turn);G.bag.push(...out);shuffle(G.bag);pass('обмен '+out.length)}
   else if(a==='pass')arm('pass',()=>{snap();pass('пас')})
-  else if(a==='go')commit()});
+  else if(a==='go')commit()
+  else if(a==='add'){const e=evaluate();if(!e.ok)return;G.added=G.added||[];e.bad.forEach(w=>{MY.add(w);if(!G.added.includes(w))G.added.push(w)});lsSet('erudit-mydict',[...MY]);note='Добавлено в ваш словарь. Соперник увидит это слово в истории с пометкой.';render()}});
 $('reveal').onclick=()=>{G.hidden=false;render()};
-$('menuBtn').onclick=()=>{$('n0').value=G.names[0];$('n1').value=G.names[1];$('newGame').textContent='Начать новую игру';armed='';onBox();$('menu').hidden=false};
+$('menuBtn').onclick=()=>{[0,1,2,3].forEach(i=>$('n'+i).value=G.names[i]||'');$('newGame').textContent='Начать новую игру';armed='';onBox();$('menu').hidden=false};
 $('closeMenu').onclick=()=>{$('menu').hidden=true};
 $('menu').onclick=ev=>{if(ev.target.id==='menu')$('menu').hidden=true};
 $('newGame').onclick=()=>{if(armed!=='new'&&G.log.length&&!G.over){armed='new';$('newGame').textContent='Точно? Текущая партия пропадёт';return}
-  armed='';newGame([$('n0').value.trim()||'Игрок 1',$('n1').value.trim()||'Игрок 2']);if(ON){G.joined=true;changed()}$('menu').hidden=true;render()};
+  armed='';if(ON){newGame(G.names.slice());changed()}else newGame([0,1,2,3].map(i=>$('n'+i).value.trim()).map((v,i)=>v||(i<2?'Игрок '+(i+1):'')).filter(Boolean));$('menu').hidden=true;render()};
 $('undo').onclick=()=>{if(!H.length)return;G=JSON.parse(H.pop());G.hidden=!ON;resetUI();changed();$('menu').hidden=true;render()};
 $('letters').innerHTML=L.map(l=>'<button data-l="'+l+'">'+l+'</button>').join('');
 $('letters').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const p=pend.find(x=>x.c===pickFor);if(p)p.l=b.dataset.l;$('picker').hidden=true;render()};
