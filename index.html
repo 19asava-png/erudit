@@ -104,6 +104,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .net{background:#8a3324;border-radius:8px;padding:4px 10px;font-size:14px;text-align:center}
 .link{font-size:14px!important}
 .note{color:var(--mute);font-size:14px;margin:4px 0}
+.opts{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.opts label{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.3;background:#0b2f25;border-radius:10px;padding:10px}
+.opts input{width:20px;height:20px;flex:none;accent-color:var(--acc);margin:0}
 @media(prefers-reduced-motion:reduce){.t.pend{animation:none}.rt{transition:none}}
 </style>
 <div id="app">
@@ -124,7 +127,16 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 <div class="sheet" id="menu" hidden><div class="panel">
   <h2>Меню</h2>
   <div class="row"><button class="sec" id="undo">Отменить последний ход</button><button class="sec" id="closeMenu">Вернуться к игре</button></div>
-  <h3>Игра на двух телефонах</h3>
+  <h3>Как играем</h3>
+  <p class="note">Выберите правила, они действуют с новой партии (и для игры по ссылке тоже).</p>
+  <div class="opts" id="opts">
+    <label><input type="checkbox" data-o="dict"> Проверять слова по словарю</label>
+    <label><input type="checkbox" data-o="seven"> +15 очков, если выложены все 7 фишек</label>
+    <label><input type="checkbox" data-o="long"> Бонус за длинные слова: +5 за каждую букву после пятой (7 букв = +10)</label>
+    <label><input type="checkbox" data-o="keep"> Бонусные клетки работают всю игру, а не только для первого</label>
+  </div>
+  <p class="note" id="optNow"></p>
+  <h3>Игра по ссылке (на разных телефонах)</h3>
   <div id="onBox"></div>
   <h3>Новая игра</h3>
   <div class="row"><input id="n0" maxlength="14" placeholder="Игрок 1"><input id="n1" maxlength="14" placeholder="Игрок 2"></div>
@@ -135,7 +147,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
     <li>Слово пишется только слева направо или сверху вниз, по прямой, без поворотов.</li>
     <li>За один ход можно выложить несколько слов, как в сканворде, если они соединены между собой. Очки за все слова складываются.</li>
     <li>В слове должна быть хотя бы одна буква, которая уже лежит на поле. Она может стоять в любом месте слова.</li>
-    <li>Слова проверяются по словарю русских существительных. Если слова там нет, можно переставить буквы или нажать «В словарь»: слово попадёт в ваш словарь, а в истории будет помечено, чтобы соперник мог проверить.</li>
+    <li>Встряхните телефон, и фишки на руке перемешаются.</li>
+    <li>Если включена проверка, слова проверяются по словарю русских существительных. Если слова там нет, можно переставить буквы или нажать «В словарь»: слово попадёт в ваш словарь, а в истории будет помечено, чтобы соперник мог проверить.</li>
     <li>Нажмите на ход в истории, и его слова подсветятся на поле.</li>
     <li>Слова могут касаться друг друга. Случайные сочетания букв рядом не проверяются и не считаются.</li>
     <li>Первое слово проходит через звёздочку в центре.</li>
@@ -172,8 +185,11 @@ const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;
 let DICT=null,hl=null,hlT=0,note='',G,H=[],pend=[],sel=-1,xmode=false,xsel=new Set(),armed='',armT=0,pickFor=null;
 fetch('words.txt').then(r=>r.ok?r.text():Promise.reject()).then(t=>{DICT=new Set(t.split('\n'));if(G)render()}).catch(()=>{});
 const MY=new Set((()=>{try{return JSON.parse(localStorage.getItem('erudit-mydict'))||[]}catch(e){return[]}})());
+const ODEF={dict:true,seven:true,long:false,keep:false};
+const opt=()=>Object.assign({},ODEF,G&&G.opt);
+const myOpt=()=>{const o=Object.assign({},ODEF,lsGet('erudit-opt'));if(!$('menu').hidden)document.querySelectorAll('#opts [data-o]').forEach(b=>o[b.dataset.o]=b.checked);return o};
 const isWord=w=>!!DICT&&(DICT.has(w)||MY.has(w)||(G.added||[]).includes(w));
-const known=w=>!DICT||isWord(w);
+const known=w=>!DICT||!opt().dict||isWord(w);
 const FIREBASE='https://erudit-1358d-default-rtdb.firebaseio.com';
 const DB=(()=>{try{return localStorage.getItem('erudit-db')}catch(e){}})()||FIREBASE;
 const HM=location.hash.match(/^#g-([a-z0-9]{6,})$/);
@@ -238,7 +254,7 @@ addEventListener('hashchange',()=>location.reload());
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 function fill(p){while(G.racks[p].length<7&&G.bag.length)G.racks[p].push(G.bag.pop())}
 function newGame(names){const bag=[];L.forEach((l,i)=>{for(let k=0;k<CNT[i];k++)bag.push(l)});bag.push('*','*');
-  G={names,scores:names.map(()=>0),racks:names.map(()=>[]),bag:shuffle(bag),board:Array(N*N).fill(null),turn:0,passes:0,log:[],last:[],over:false,hidden:false};
+  G={names,scores:names.map(()=>0),racks:names.map(()=>[]),bag:shuffle(bag),board:Array(N*N).fill(null),turn:0,passes:0,log:[],last:[],over:false,hidden:false,opt:myOpt()};lsSet('erudit-opt',G.opt);
   names.forEach((_,p)=>fill(p));H=[];resetUI()}
 function resetUI(){pend=[];sel=-1;xmode=false;xsel=new Set();armed=''}
 function save(){lsSet(ON?'erudit-on-'+ON.id:KEY,{g:G,h:H})}
@@ -270,10 +286,11 @@ function evaluate(){
   if(!grp.length)return{ok:false,msg:empty?'Первое слово проходит через звёздочку в центре':'Слово должно проходить через букву на поле'};
   for(let ch=true;ch;){ch=false;words.forEach((w,i)=>{if(!grp.includes(i)&&grp.some(j=>words[j].some(c=>w.includes(c)))){grp.push(i);ch=true}})}
   if(grp.length<words.length)return{ok:false,msg:'Каждое слово должно опираться на букву на поле или на другое слово хода'};
-  const score=w=>{let sum=0,wm=1;for(const c of w){const t=at(c);let v=VAL[t.l];if(!G.board[c]){const p=PR[c];if(p==='DL')v*=2;if(p==='TL')v*=3;if(p==='DW')wm*=2;if(p==='TW')wm*=3}sum+=v}return sum*wm};
+  const O=opt();
+  const score=w=>{let sum=0,wm=1;for(const c of w){const t=at(c);let v=VAL[t.l];if(O.keep||!G.board[c]){const p=PR[c];if(p==='DL')v*=2;if(p==='TL')v*=3;if(p==='DW')wm*=2;if(p==='TW')wm*=3}sum+=v}return sum*wm+(O.long&&w.length>5?5*(w.length-5):0)};
   const list=words.map(w=>({w:w.map(c=>at(c).l).join(''),pts:score(w),cells:w}));
   const bad=list.filter(x=>!known(x.w)).map(x=>x.w);
-  const bonus=pend.length===7?15:0;
+  const bonus=O.seven&&pend.length===7?15:0;
   return{ok:true,bad,list,word:list.map(x=>x.w).join(', '),pts:list.reduce((s,x)=>s+x.pts,0)+bonus,bonus};
 }
 
@@ -355,7 +372,13 @@ $('acts').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!
   else if(a==='go')commit()
   else if(a==='add'){const e=evaluate();if(!e.ok)return;G.added=G.added||[];e.bad.forEach(w=>{MY.add(w);if(!G.added.includes(w))G.added.push(w)});lsSet('erudit-mydict',[...MY]);note='Добавлено в ваш словарь. Соперник увидит это слово в истории с пометкой.';render()}});
 $('reveal').onclick=()=>{G.hidden=false;render()};
-$('menuBtn').onclick=()=>{[0,1,2,3].forEach(i=>$('n'+i).value=G.names[i]||'');$('newGame').textContent='Начать новую игру';armed='';onBox();$('menu').hidden=false};
+// встряхнуть телефон = перемешать фишки
+let shT=0,shL=null;
+function onShake(){if(!G||G.over||G.hidden||!myTurn()||!$('menu').hidden)return;const r=G.racks[G.turn];pend=[];sel=-1;shuffle(r);if(navigator.vibrate)navigator.vibrate(30);render()}
+addEventListener('devicemotion',ev=>{const a=ev.accelerationIncludingGravity;if(!a||a.x==null)return;
+  if(shL){const d=Math.abs(a.x-shL.x)+Math.abs(a.y-shL.y)+Math.abs(a.z-shL.z),now=Date.now();if(d>28&&now-shT>1200){shT=now;onShake()}}shL={x:a.x,y:a.y,z:a.z}});
+if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function')document.addEventListener('click',()=>{DeviceMotionEvent.requestPermission().catch(()=>{})},{once:true});
+$('menuBtn').onclick=()=>{const mo=Object.assign({},ODEF,lsGet('erudit-opt'));document.querySelectorAll('#opts [data-o]').forEach(b=>b.checked=!!mo[b.dataset.o]);const co=opt();$('optNow').textContent='В этой партии: '+[co.dict?'словарь':'без словаря',co.seven?'+15 за 7 фишек':'',co.long?'бонус за длину':'',co.keep?'бонусы всю игру':''].filter(Boolean).join(', ')+'.';[0,1,2,3].forEach(i=>$('n'+i).value=G.names[i]||'');$('newGame').textContent='Начать новую игру';armed='';onBox();$('menu').hidden=false};
 $('closeMenu').onclick=()=>{$('menu').hidden=true};
 $('menu').onclick=ev=>{if(ev.target.id==='menu')$('menu').hidden=true};
 $('newGame').onclick=()=>{if(armed!=='new'&&G.log.length&&!G.over){armed='new';$('newGame').textContent='Точно? Текущая партия пропадёт';return}
