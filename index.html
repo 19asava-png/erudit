@@ -141,7 +141,7 @@ const LAB={TW:'3×<br>слово',DW:'2×<br>слово',TL:'3×<br>буква',
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 let G,H=[],pend=[],sel=-1,xmode=false,xsel=new Set(),armed='',armT=0,pickFor=null;
-const FIREBASE='';
+const FIREBASE='https://erudit-1358d-default-rtdb.firebaseio.com';
 const DB=(()=>{try{return localStorage.getItem('erudit-db')}catch(e){}})()||FIREBASE;
 const HM=location.hash.match(/^#g-([a-z0-9]{6,})$/);
 let ON=null,ES=null,pushing=false,dirty=false,VV=0;
