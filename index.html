@@ -254,7 +254,12 @@ function evaluate(){
   // слова хода: из всех прямых отрезков через новые буквы берём те, что добавляют ещё не засчитанные новые буквы;
   // сначала слова из словаря, затем отрезки с большим числом новых букв, затем длинные
   const cand=[],seen=new Set();
-  for(const c of cs)for(const d of [0,1]){const r=runAt(c,d),k=d+':'+r[0];if(r.length<2||seen.has(k))continue;seen.add(k);const w=r.map(q=>at(q).l).join('');cand.push({r,n:r.filter(isNew).length,k:isWord(w)?1:0})}
+  for(const c of cs)for(const d of [0,1]){const r=runAt(c,d),k=d+':'+r[0];if(r.length<2||seen.has(k))continue;seen.add(k);const w=r.map(q=>at(q).l).join('');let rr=r,kk=isWord(w)?1:0;
+    // если вся линия не слово, ищем внутри неё слово из словаря со всеми новыми буквами этой линии (ЩСИРОП -> СИРОП)
+    if(!kk){const ni=r.map((q,i)=>isNew(q)?i:-1).filter(i=>i>=0),lo=Math.min(...ni),hi=Math.max(...ni);let best=null;
+      for(let s=0;s<=lo;s++)for(let e=r.length;e>hi;e--){if(e-s<2||best&&e-s<=best.length)continue;const sub=r.slice(s,e);if(isWord(sub.map(q=>at(q).l).join('')))best=sub}
+      if(best){rr=best;kk=1}}
+    cand.push({r:rr,n:rr.filter(isNew).length,k:kk})}
   cand.sort((x,y)=>y.k-x.k||y.n-x.n||y.r.length-x.r.length);
   const words=[],cov=new Set();
   for(const x of cand)if(x.r.some(c=>isNew(c)&&!cov.has(c))){words.push(x.r);x.r.forEach(c=>cov.add(c))}
