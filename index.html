@@ -327,14 +327,15 @@ function render(){
   $('pls').innerHTML=G.names.map((n,p)=>'<div class="pl'+(!G.over&&G.turn===p?' on':'')+'"><span class="n">'+esc(n)+(ON&&ON.seat===p?' (вы)':'')+'</span><span class="s">'+G.scores[p]+'</span></div>').join('');
   $('bag').textContent=G.bag.length;
   const st=$('status');st.className='status';
-  if(G.over){const mx=Math.max(...G.scores),win=G.names.filter((n,p)=>G.scores[p]===mx),w=win.length>1?'Ничья: '+win.join(', ')+'!':'Побеждает '+win[0]+'!';st.textContent='Игра окончена. '+w;st.className='status ok'}
+  if(ON&&G.names.length<2&&!G.over){st.innerHTML='Вы пока один в этой партии. Отправьте ссылку через меню ☰ или выберите там «Перейти к игре на одном телефоне»';st.className='status err'}
+  else if(G.over){const mx=Math.max(...G.scores),win=G.names.filter((n,p)=>G.scores[p]===mx),w=win.length>1?'Ничья: '+win.join(', ')+'!':'Побеждает '+win[0]+'!';st.textContent='Игра окончена. '+w;st.className='status ok'}
   else if(e.ok&&e.bad.length){st.innerHTML=esc(e.bad.join(', '))+': нет в словаре. Переставьте буквы или добавьте в словарь';st.className='status err'}
   else if(e.ok){st.innerHTML=e.list.map(x=>esc(x.w)+' +'+x.pts).join(' · ')+(e.bonus?' · все 7 фишек +15':'')+(e.list.length>1||e.bonus?' = <b>'+e.pts+'</b>':' <b>✓</b>');st.className='status ok'}
   else if(e.msg){st.textContent=e.msg;st.className='status err'}
   else if(note){st.textContent=note;st.className='status ok'}
   else if(xmode)st.textContent='Отметьте фишки, которые хотите поменять';
   else if(ON&&!myTurn())st.textContent=ON.seat==null?'':'Ходит '+G.names[G.turn]+'. Ждём ход…';
-  else if(ON&&G.names.length<2)st.textContent='Ждём игроков. Отправьте ссылку: меню ☰';
+  
   else if(G.hidden)st.textContent='';
   else{const l=G.log[G.log.length-1];st.textContent=sel>=0?'Теперь нажмите на клетку':l?G.names[l.p]+': '+l.w+(l.pts?' +'+l.pts:''):'Выберите фишку, потом клетку'}
   const lastSet=new Set(G.last),pset=new Map(pend.map(p=>[p.c,p])),wcls=new Map();
@@ -352,7 +353,7 @@ function render(){
   if(xmode)$('acts').innerHTML='<button class="ab" data-a="xcancel" style="grid-column:span 2">Отмена</button><button class="ab go" data-a="xdo" style="grid-column:span 3"'+(xsel.size&&xsel.size<=G.bag.length?'':' disabled')+'>Поменять '+xsel.size+'</button>';
   else $('acts').innerHTML=[['back','Вернуть',dis||!pend.length],['mix','Мешать',dis],['x','Обмен',dis||!G.bag.length],['pass',armed==='pass'?'Точно пас?':'Пас',dis]]
     .map(([a,t,d])=>'<button class="ab'+(armed===a?' warn':'')+'" data-a="'+a+'"'+(d?' disabled':'')+'>'+t+'</button>').join('')+
-    (e.ok&&e.bad.length?'<button class="ab go add" data-a="add"'+(dis?' disabled':'')+'>В словарь: '+esc(e.bad.join(', '))+'</button>':'<button class="ab go" data-a="go"'+(e.ok&&!dis?'':' disabled')+'>'+(e.ok?'Ход +'+e.pts:'Ход')+'</button>');
+    (e.ok&&e.bad.length?'<button class="ab go add" data-a="add"'+(dis?' disabled':'')+'>В словарь: '+esc(e.bad.join(', '))+'</button>':'<button class="ab go" data-a="go"'+(e.ok&&!dis?'':' disabled')+'>'+(ON&&G.names.length<2?'Ждём игроков':e.ok?'Ход +'+e.pts:'Ход')+'</button>');
   $('hist').innerHTML=G.log.map((l,i)=>[l,i]).reverse().map(([l,i])=>'<li data-i="'+i+'"><span class="who p'+l.p+'">'+esc(G.names[l.p])+'</span><span class="w">'+l.w.split(', ').map(w=>esc(w)+((G.added||[]).includes(w)?'<small class="own">свой словарь</small>':'')).join(', ')+'</span><span class="pts">'+(l.pts?'+'+l.pts:'')+'</span></li>').join('')||'<li class="empty">Здесь будут все слова партии</li>';
   $('undo').disabled=!H.length;
   $('log').innerHTML=G.log.slice().reverse().map(l=>'<li><span>'+esc(G.names[l.p])+': '+esc(l.w)+'</span><b>'+(l.pts?'+'+l.pts:'')+'</b></li>').join('')||'<li>Пока ходов не было</li>';
