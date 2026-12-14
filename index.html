@@ -207,7 +207,7 @@ function render(){
   $('cover').hidden=!G.hidden;$('coverTxt').textContent='Ходит '+G.names[G.turn]+'. Передайте телефон.';
   const dis=G.over||G.hidden;
   if(xmode)$('acts').innerHTML='<button class="ab" data-a="xcancel" style="grid-column:span 2">Отмена</button><button class="ab go" data-a="xdo" style="grid-column:span 3"'+(xsel.size&&xsel.size<=G.bag.length?'':' disabled')+'>Поменять '+xsel.size+'</button>';
-  else $('acts').innerHTML=[['back','Вернуть',dis||!pend.length],['mix','Перемешать',dis],['x','Обмен',dis||!G.bag.length],['pass',armed==='pass'?'Точно пас?':'Пас',dis]]
+  else $('acts').innerHTML=[['back','Вернуть',dis||!pend.length],['mix','Мешать',dis],['x','Обмен',dis||!G.bag.length],['pass',armed==='pass'?'Точно пас?':'Пас',dis]]
     .map(([a,t,d])=>'<button class="ab'+(armed===a?' warn':'')+'" data-a="'+a+'"'+(d?' disabled':'')+'>'+t+'</button>').join('')+
     '<button class="ab go" data-a="go"'+(e.ok&&!dis?'':' disabled')+'>'+(e.ok?'Ход +'+e.pts:'Ход')+'</button>';
   $('undo').disabled=!H.length;
