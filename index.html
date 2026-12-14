@@ -108,8 +108,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
   <h3>Наши правила</h3>
   <ul>
     <li>Слово пишется только слева направо или сверху вниз, по прямой, без поворотов.</li>
+    <li>За один ход можно выложить несколько слов, как в сканворде, если они соединены между собой. Очки за все слова складываются.</li>
     <li>В слове должна быть хотя бы одна буква, которая уже лежит на поле. Она может стоять в любом месте слова.</li>
-    <li>Слова могут касаться друг друга. Считается только то слово, которое ты выложил.</li>
+    <li>Слова могут касаться друг друга. Случайные сочетания букв рядом не проверяются и не считаются.</li>
     <li>Первое слово проходит через звёздочку в центре.</li>
     <li>Бонусы работают только под новыми фишками. Все 7 фишек за ход: +15.</li>
     <li>Звёздочка в мешке может стать любой буквой и стоит 0 очков.</li>
@@ -213,23 +214,24 @@ const at=c=>pend.find(p=>p.c===c)||G.board[c];
 function evaluate(){
   if(!pend.length)return{ok:false,msg:''};
   if(pend.some(p=>!p.l))return{ok:false,msg:'Выберите букву для звёздочки'};
-  const cs=pend.map(p=>p.c),rows=new Set(cs.map(c=>c/N|0)),cols=new Set(cs.map(c=>c%N));
+  const cs=pend.map(p=>p.c),isNew=c=>cs.includes(c);
   const filled=(r,c)=>r>=0&&r<N&&c>=0&&c<N&&!!at(r*N+c);
-  const run=d=>{const dr=d?1:0,dc=d?0:1;let r=cs[0]/N|0,c=cs[0]%N;while(filled(r-dr,c-dc)){r-=dr;c-=dc}const o=[];while(filled(r,c)){o.push(r*N+c);r+=dr;c+=dc}return o};
-  let d;
-  if(cs.length===1){const a=run(0).length,b=run(1).length;if(a<2&&b<2)return{ok:false,msg:'Слово должно проходить через букву на поле'};d=a>=b?0:1}
-  else if(rows.size===1)d=0;else if(cols.size===1)d=1;
-  else return{ok:false,msg:'Буквы ставятся в одну линию'};
-  const cells=run(d);
-  if(!cs.every(c=>cells.includes(c)))return{ok:false,msg:'Между буквами не должно быть пустых клеток'};
+  const runAt=(c0,d)=>{const dr=d?1:0,dc=d?0:1;let r=c0/N|0,c=c0%N;while(filled(r-dr,c-dc)){r-=dr;c-=dc}const o=[];while(filled(r,c)){o.push(r*N+c);r+=dr;c+=dc}return o};
+  // слова хода: прямые отрезки, где 2+ новые фишки; одиночная новая фишка берёт свой самый длинный отрезок
+  const words=[],seen=new Set();
+  for(const c of cs)for(const d of [0,1]){const r=runAt(c,d),k=d+':'+r[0];if(r.length<2||seen.has(k))continue;seen.add(k);if(r.filter(isNew).length>=2)words.push(r)}
+  for(const c of cs){if(words.some(w=>w.includes(c)))continue;const a=runAt(c,0),b=runAt(c,1),r=a.length>=b.length?a:b;
+    if(r.length<2)return{ok:false,msg:'Каждая новая буква должна быть частью слова'};words.push(r)}
+  // все слова хода связаны между собой
+  const grp=[0];for(let changed=true;changed;){changed=false;words.forEach((w,i)=>{if(!grp.includes(i)&&grp.some(j=>words[j].some(c=>w.includes(c)))){grp.push(i);changed=true}})}
+  if(grp.length<words.length)return{ok:false,msg:'Все слова хода должны соединяться между собой'};
   const empty=G.board.every(x=>!x);
-  if(empty&&!cells.includes(CTR))return{ok:false,msg:'Первое слово проходит через звёздочку в центре'};
-  if(empty&&cells.length<2)return{ok:false,msg:'Нужно хотя бы две буквы'};
-  if(!empty&&!cells.some(c=>G.board[c]))return{ok:false,msg:'Слово должно проходить через букву на поле'};
-  let sum=0,wm=1;
-  for(const c of cells){const t=at(c);let v=t.b?0:VAL[t.l];if(!G.board[c]){const p=PR[c];if(p==='DL')v*=2;if(p==='TL')v*=3;if(p==='DW')wm*=2;if(p==='TW')wm*=3}sum+=v}
+  if(empty&&!words.some(w=>w.includes(CTR)))return{ok:false,msg:'Первое слово проходит через звёздочку в центре'};
+  if(!empty&&!words.some(w=>w.some(c=>G.board[c])))return{ok:false,msg:'Слово должно проходить через букву на поле'};
+  const score=w=>{let sum=0,wm=1;for(const c of w){const t=at(c);let v=t.b?0:VAL[t.l];if(!G.board[c]){const p=PR[c];if(p==='DL')v*=2;if(p==='TL')v*=3;if(p==='DW')wm*=2;if(p==='TW')wm*=3}sum+=v}return sum*wm};
+  const list=words.map(w=>({w:w.map(c=>at(c).l).join(''),pts:score(w)}));
   const bonus=pend.length===7?15:0;
-  return{ok:true,word:cells.map(c=>at(c).l).join(''),pts:sum*wm+bonus,bonus,cells};
+  return{ok:true,list,word:list.map(x=>x.w).join(', '),pts:list.reduce((s,x)=>s+x.pts,0)+bonus,bonus};
 }
 
 function commit(){const e=evaluate();if(!e.ok)return;snap();const p=G.turn;
@@ -260,7 +262,7 @@ function render(){
   $('bag').textContent=G.bag.length;
   const st=$('status');st.className='status';
   if(G.over){const w=G.scores[0]===G.scores[1]?'Ничья!':'Побеждает '+G.names[G.scores[0]>G.scores[1]?0:1]+'!';st.textContent='Игра окончена. '+w;st.className='status ok'}
-  else if(e.ok){st.innerHTML=esc(e.word)+' <b>+'+e.pts+'</b>'+(e.bonus?' (все 7 фишек!)':'');st.className='status ok'}
+  else if(e.ok){st.innerHTML=e.list.map(x=>esc(x.w)+' +'+x.pts).join(' · ')+(e.bonus?' · все 7 фишек +15':'')+(e.list.length>1||e.bonus?' = <b>'+e.pts+'</b>':' <b>✓</b>');st.className='status ok'}
   else if(e.msg){st.textContent=e.msg;st.className='status err'}
   else if(xmode)st.textContent='Отметьте фишки, которые хотите поменять';
   else if(ON&&!myTurn())st.textContent=ON.seat==null?'':'Ходит '+G.names[G.turn]+'. Ждём ход…';
